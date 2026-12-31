@@ -1433,6 +1433,7 @@
 
         // WebXR контроллеры Meta Quest 3
         const vrControllers = [];
+        const vrHandModels = [];
         const vrGripState = [false, false];
         const vrPrevButtons = { a: false, b: false };
         let vrLaserLine = null;
@@ -1441,17 +1442,73 @@
 
         function createVRHandMesh(isRight) {
             const g = new THREE.Group();
-            const palm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.16), skinMat);
-            const wrist = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.22), isRight ? matGoldTrim : sleeveMatWhite);
-            wrist.position.z = 0.14;
-            g.add(palm, wrist);
+            const isWhite = state.myColor !== 'b';
+            const cuffMat = isWhite ? sleeveMatWhite : sleeveMatBlack;
+
+            // Манжета / рукав
+            const cuff = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.085, 0.14), cuffMat);
+            cuff.position.set(0, 0, 0.14);
+            const trim = new THREE.Mesh(new THREE.BoxGeometry(0.122, 0.09, 0.025), matGoldTrim);
+            trim.position.set(0, 0, 0.075);
+
+            // Ладонь
+            const palm = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.036, 0.11), skinMat);
+            palm.position.set(0, 0, 0.01);
+
+            // Большой палец
+            const thumbPivot = new THREE.Group();
+            const side = isRight ? -1 : 1;
+            thumbPivot.position.set(side * 0.052, -0.004, 0.025);
+            const thumb = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.022, 0.062), skinMat);
+            thumb.position.set(side * 0.012, 0, -0.024);
+            thumbPivot.add(thumb);
+
+            // Четыре пальца с шарнирами для анимации сжатия
+            const fingerPivots = [];
+            const fingerOffsets = [-0.033, -0.011, 0.011, 0.033];
+            const fingerLengths = [0.068, 0.076, 0.071, 0.056];
+            for (let f = 0; f < 4; f++) {
+                const fp = new THREE.Group();
+                fp.position.set(fingerOffsets[f], 0.002, -0.044);
+                const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.019, 0.02, fingerLengths[f]), skinMat);
+                mesh.position.set(0, 0, -fingerLengths[f] * 0.5);
+                fp.add(mesh);
+                g.add(fp);
+                fingerPivots.push(fp);
+            }
+
+            g.add(cuff, trim, palm, thumbPivot);
+            g.userData = { fingerPivots, thumbPivot, side, cuff, gripAmount: 0 };
             return g;
+        }
+
+        function updateVRHandColors() {
+            const mat = (state.mode === 'local' ? engine.turn : state.myColor) === 'w' ? sleeveMatWhite : sleeveMatBlack;
+            vrHandModels.forEach(h => {
+                if (h && h.userData.cuff) h.userData.cuff.material = mat;
+            });
+        }
+
+        function animateVRHands(dt) {
+            for (let i = 0; i < 2; i++) {
+                const h = vrHandModels[i];
+                if (!h) continue;
+                const target = vrGripState[i] ? 1 : 0;
+                h.userData.gripAmount += (target - h.userData.gripAmount) * Math.min(1, dt * 16);
+                const g = h.userData.gripAmount;
+                h.userData.fingerPivots.forEach(fp => {
+                    fp.rotation.x = -g * 1.38;
+                });
+                h.userData.thumbPivot.rotation.y = h.userData.side * g * 0.65;
+                h.userData.thumbPivot.rotation.x = -g * 0.55;
+            }
         }
 
         for (let i = 0; i < 2; i++) {
             const ctrl = renderer.xr.getController(i);
             const handMesh = createVRHandMesh(i === 1);
             ctrl.add(handMesh);
+            vrHandModels.push(handMesh);
 
             ctrl.addEventListener('squeezestart', () => {
                 vrGripState[i] = true;
@@ -1618,213 +1675,45 @@
             }
         }
 
-        document.getElementById('btn-enter-vr').addEventListener('click', async () => {
-            if (!navigator.xr) {
-                showToast('WebXR не поддерживается этим браузером. Откройте в Meta Quest 3.');
-                return;
-            }
-            try {
-                const supported = await navigator.xr.isSessionSupported('immersive-vr');
-                if (!supported) {
-                    showToast('VR-гарнитура не обнаружена.');
-                    return;
-                }
-                const session = await navigator.xr.requestSession('immersive-vr', {
-                    optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking']
-                });
-                renderer.xr.setSession(session);
-                state.inVR = true;
-                handGroup.visible = false;
-                session.addEventListener('end', () => {
-                    state.inVR = false;
-                    handGroup.visible = !state.isTopView;
-                });
-                showToast('VR-режим активен! A — лазеры, B — ферзь, 2×Grip — взять');
-            } catch (err) {
-                showToast('Не удалось запустить VR-сессию.');
-            }
-        });
+        function updateVRLocomotion(dt) {
+            const session = renderer.xr.getSession();
+            if (!session) return;
+            const deadzone = 0.16;
+            const moveSpeed = 5.4;
+            const turnSpeed = 2.0;
 
-        // ============================================================
-        // 9. УПРАВЛЕНИЕ ИГРОКОМ (ДЕСКТОП И МОБИЛЬНЫЕ)
-        // ============================================================
-        const player = {
-            pos: new THREE.Vector3(0, PLAYER_EYE_HEIGHT, BOARD_OFFSET + 3.2),
-            yaw: 0,
-            pitch: -0.15,
-            velY: 0,
-            onGround: true
-        };
+            for (const source of session.inputSources) {
+                const axes = source.gamepad?.axes;
+                if (!axes || axes.length < 4) continue;
 
-        const keys = {};
-        let isPointerLocked = false;
-        const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-        const joyVec = { x: 0, y: 0 };
+                // Левый стик — плавная ходьба относительно взгляда шлема
+                if (source.handedness === 'left') {
+                    const sx = Math.abs(axes[2]) > deadzone ? axes[2] : 0;
+                    const sy = Math.abs(axes[3]) > deadzone ? axes[3] : 0;
+                    if (sx !== 0 || sy !== 0) {
+                        const forward = new THREE.Vector3();
+                        camera.getWorldDirection(forward);
+                        forward.y = 0;
+                        if (forward.lengthSq() > 0.0001) forward.normalize();
+                        const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
 
-        function resetPlayerSpawn(color) {
-            if (color === 'w') {
-                player.pos.set(0, PLAYER_EYE_HEIGHT, BOARD_OFFSET + 3.2);
-                player.yaw = 0;
-            } else {
-                player.pos.set(0, PLAYER_EYE_HEIGHT, -BOARD_OFFSET - 3.2);
-                player.yaw = Math.PI;
-            }
-            player.pitch = -0.12;
-            player.velY = 0;
-            player.onGround = true;
-            rightArmMesh.material = color === 'w' ? sleeveMatWhite : sleeveMatBlack;
-        }
+                        const move = new THREE.Vector3();
+                        move.addScaledVector(forward, -sy);
+                        move.addScaledVector(right, sx);
+                        move.multiplyScalar(moveSpeed * dt);
+                        playerRig.position.add(move);
 
-        window.addEventListener('keydown', (e) => {
-            if (state.mode === 'lobby') return;
-            keys[e.code] = true;
-            if (e.code === 'Space' && player.onGround) {
-                player.velY = 6.2;
-                player.onGround = false;
-            }
-            if (e.code === 'KeyE') handleInteract();
-            if (e.code === 'Tab') { e.preventDefault(); toggleTopView(); }
-        });
-        window.addEventListener('keyup', (e) => { keys[e.code] = false; });
-
-        document.getElementById('pointer-lock-hint').addEventListener('click', () => {
-            renderer.domElement.requestPointerLock?.();
-        });
-        document.addEventListener('pointerlockchange', () => {
-            isPointerLocked = document.pointerLockElement === renderer.domElement;
-            const hint = document.getElementById('pointer-lock-hint');
-            if (state.mode !== 'lobby' && !isTouchDevice && !state.isTopView && !state.inVR) {
-                hint.classList.toggle('hidden', isPointerLocked);
-            } else {
-                hint.classList.add('hidden');
-            }
-        });
-
-        window.addEventListener('mousemove', (e) => {
-            if (!isPointerLocked || state.mode === 'lobby' || state.isTopView || state.cutsceneActive) return;
-            const sens = 0.0022;
-            player.yaw -= e.movementX * sens;
-            player.pitch = Math.max(-1.25, Math.min(1.15, player.pitch - e.movementY * sens));
-        });
-
-        window.addEventListener('mousedown', (e) => {
-            if (state.mode === 'lobby' || state.inVR || state.cutsceneActive) return;
-            if (e.target.closest('button') || e.target.closest('#lobby-screen')) return;
-            if (!isPointerLocked && !isTouchDevice && !state.isTopView) {
-                renderer.domElement.requestPointerLock?.();
-                return;
-            }
-            if (e.button === 0) handleInteract();
-            if (e.button === 2) cancelHeldPiece();
-        });
-        window.addEventListener('contextmenu', (e) => {
-            if (state.mode !== 'lobby') e.preventDefault();
-        });
-
-        // Мобильный джойстик
-        const joyZone = document.getElementById('joystick-zone');
-        const joyKnob = document.getElementById('joystick-knob');
-        let joyTouchId = null;
-        joyZone.addEventListener('touchstart', (e) => {
-            e.preventDefault();
-            joyTouchId = e.changedTouches[0].identifier;
-        }, { passive: false });
-        joyZone.addEventListener('touchmove', (e) => {
-            e.preventDefault();
-            const t = Array.from(e.changedTouches).find(x => x.identifier === joyTouchId);
-            if (!t) return;
-            const rect = joyZone.getBoundingClientRect();
-            let dx = t.clientX - (rect.left + rect.width / 2);
-            let dy = t.clientY - (rect.top + rect.height / 2);
-            const maxR = 45;
-            const dist = Math.hypot(dx, dy);
-            if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
-            joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
-            joyVec.x = dx / maxR;
-            joyVec.y = dy / maxR;
-        }, { passive: false });
-        const resetJoy = () => {
-            joyTouchId = null;
-            joyVec.x = 0; joyVec.y = 0;
-            joyKnob.style.transform = 'translate(0px, 0px)';
-        };
-        joyZone.addEventListener('touchend', resetJoy);
-        joyZone.addEventListener('touchcancel', resetJoy);
-
-        let lookTouchId = null, lastLookX = 0, lastLookY = 0;
-        renderer.domElement.addEventListener('touchstart', (e) => {
-            if (state.mode === 'lobby') return;
-            const t = e.changedTouches[0];
-            lookTouchId = t.identifier;
-            lastLookX = t.clientX;
-            lastLookY = t.clientY;
-        }, { passive: true });
-        renderer.domElement.addEventListener('touchmove', (e) => {
-            const t = Array.from(e.changedTouches).find(x => x.identifier === lookTouchId);
-            if (!t || state.isTopView) return;
-            player.yaw -= (t.clientX - lastLookX) * 0.0055;
-            player.pitch = Math.max(-1.25, Math.min(1.15, player.pitch - (t.clientY - lastLookY) * 0.0055));
-            lastLookX = t.clientX;
-            lastLookY = t.clientY;
-        }, { passive: true });
-        renderer.domElement.addEventListener('touchend', () => { lookTouchId = null; });
-
-        document.getElementById('btn-mobile-grab').addEventListener('click', handleInteract);
-        document.getElementById('btn-mobile-cancel').addEventListener('click', cancelHeldPiece);
-        document.getElementById('btn-mobile-jump').addEventListener('click', () => {
-            if (player.onGround) { player.velY = 6.2; player.onGround = false; }
-        });
-
-        // ============================================================
-        // 10. RAYCASTING И ВЗАИМОДЕЙСТВИЕ С ФИГУРАМИ
-        // ============================================================
-        const raycaster = new THREE.Raycaster();
-        const screenCenter = new THREE.Vector2(0, 0);
-        let hoveredPiece = null;
-        let hoveredSquare = null;
-
-        function updateHover() {
-            if (state.mode === 'lobby' || state.isTopView || state.inVR || state.cutsceneActive) return;
-            raycaster.setFromCamera(screenCenter, camera);
-
-            const ch = document.getElementById('crosshair');
-            const hint = document.getElementById('reticle-hint');
-            ch.className = '';
-            hint.classList.add('hidden');
-            hoveredPiece = null;
-            hoveredSquare = null;
-
-            const activeTurnColor = state.mode === 'local' ? engine.turn : state.myColor;
-            const isMyTurn = engine.turn === activeTurnColor && engine.status !== 'checkmate' && engine.status !== 'stalemate';
-
-            if (!state.heldPiece) {
-                const hits = raycaster.intersectObjects(piecesGroup.children, true);
-                if (hits.length > 0 && hits[0].distance < 8.5) {
-                    let obj = hits[0].object;
-                    while (obj.parent && obj.parent !== piecesGroup) obj = obj.parent;
-                    if (obj.userData && obj.userData.color === engine.turn && isMyTurn) {
-                        if (engine.getLegalMoves(obj.userData.r, obj.userData.c).length > 0) {
-                            hoveredPiece = obj;
-                            ch.classList.add('can-grab');
-                            hint.textContent = 'Взять фигуру (ЛКМ / E)';
-                            hint.classList.remove('hidden');
-                        }
+                        const limit = BOARD_OFFSET + 4.8;
+                        playerRig.position.x = Math.max(-limit, Math.min(limit, playerRig.position.x));
+                        playerRig.position.z = Math.max(-limit, Math.min(limit, playerRig.position.z));
                     }
                 }
-            } else {
-                ch.classList.add('holding');
-                const hits = raycaster.intersectObjects(squareMeshes.flat());
-                if (hits.length > 0 && hits[0].distance < 11) {
-                    const { r, c } = hits[0].object.userData;
-                    hoveredSquare = { r, c };
-                    const legal = state.heldPiece.legalMoves.find(m => m.toR === r && m.toC === c);
-                    if (legal) {
-                        ch.classList.add(legal.isCapture ? 'can-drop-capture' : 'can-drop-move');
-                        hint.textContent = legal.isCapture ? 'Срубить фигуру (ЛКМ / E)' : 'Поставить сюда (ЛКМ / E)';
-                        hint.classList.remove('hidden');
-                    } else {
-                        hint.textContent = 'Нелегальный ход • ПКМ вернуть';
-                        hint.classList.remove('hidden');
+
+                // Правый стик — плавный поворот
+                if (source.handedness === 'right') {
+                    const tx = Math.abs(axes[2]) > deadzone ? axes[2] : 0;
+                    if (tx !== 0) {
+                        playerRig.rotation.y -= tx * turnSpeed * dt;
                     }
                 }
             }
@@ -2252,6 +2141,9 @@
                 camera.lookAt(0, 0.9, 0);
             } else if (state.inVR) {
                 pollVRButtons();
+                updateVRLocomotion(dt);
+                updateVRHandColors();
+                animateVRHands(dt);
                 if (state.heldPiece && state.heldPiece.vrGrabbed) {
                     const p0 = new THREE.Vector3();
                     const p1 = new THREE.Vector3();
