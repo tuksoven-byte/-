@@ -2155,6 +2155,8 @@
         // ============================================================
         const PEER_PREFIX = 'chess3d-vr-';
         const PEER_CONFIG = {
+            secure: true,
+            debug: 1,
             config: {
                 iceServers: [
                     { urls: 'stun:stun.l.google.com:19302' },
@@ -2163,6 +2165,7 @@
                 ]
             }
         };
+        let peerTimeoutTimer = null;
 
         function genRoomCode() {
             const chars = '0123456789';
@@ -2182,6 +2185,7 @@
         }
 
         function cleanupPeer() {
+            if (peerTimeoutTimer) { clearTimeout(peerTimeoutTimer); peerTimeoutTimer = null; }
             if (state.conn) { try { state.conn.close(); } catch (e) {} state.conn = null; }
             if (state.peer) { try { state.peer.destroy(); } catch (e) {} state.peer = null; }
         }
@@ -2259,15 +2263,23 @@
             const code = genRoomCode();
             setNetStatus(`Создание: ${code}...`);
 
+            peerTimeoutTimer = setTimeout(() => {
+                cleanupPeer();
+                setNetStatus('Сервер PeerJS не отвечает. Повторите.');
+                showToast('Таймаут подключения к серверу PeerJS. Попробуйте ещё раз.');
+            }, 6000);
+
             try {
                 state.peer = new Peer(PEER_PREFIX + code, PEER_CONFIG);
             } catch (err) {
+                cleanupPeer();
                 setNetStatus('WebSocket заблокирован в предпросмотре');
                 showToast('Онлайн-комнаты заблокированы в окне предпросмотра. Скачайте файл и откройте его в браузере (или на Quest 3).');
                 return;
             }
 
             state.peer.on('open', () => {
+                if (peerTimeoutTimer) { clearTimeout(peerTimeoutTimer); peerTimeoutTimer = null; }
                 setNetStatus(`Комната: ${code}`);
                 document.getElementById('lobby-status').classList.add('hidden');
                 enterGame('online', 'w', code);
@@ -2275,6 +2287,7 @@
             });
             state.peer.on('connection', (conn) => setupPeerConn(conn));
             state.peer.on('error', (err) => {
+                if (peerTimeoutTimer) { clearTimeout(peerTimeoutTimer); peerTimeoutTimer = null; }
                 if (err.type === 'unavailable-id' && retryCount < 3) {
                     createOnlineRoom(retryCount + 1);
                     return;
@@ -2306,15 +2319,23 @@
             cleanupPeer();
             setNetStatus(`Подключение: ${code}...`);
 
+            peerTimeoutTimer = setTimeout(() => {
+                cleanupPeer();
+                setNetStatus('Таймаут подключения. Проверьте код.');
+                showToast('Не удалось подключиться за 6 сек. Проверьте код и попробуйте снова.');
+            }, 6000);
+
             try {
                 state.peer = new Peer(undefined, PEER_CONFIG);
             } catch (err) {
+                cleanupPeer();
                 setNetStatus('WebSocket заблокирован в предпросмотре');
                 showToast('Онлайн-комнаты заблокированы в окне предпросмотра. Скачайте файл и откройте его в браузере (или на Quest 3).');
                 return;
             }
 
             state.peer.on('open', () => {
+                if (peerTimeoutTimer) { clearTimeout(peerTimeoutTimer); peerTimeoutTimer = null; }
                 const conn = state.peer.connect(PEER_PREFIX + code, { reliable: true });
                 setupPeerConn(conn);
                 document.getElementById('lobby-status').classList.add('hidden');
@@ -2322,6 +2343,7 @@
                 showToast(`Вход в комнату ${code}...`);
             });
             state.peer.on('error', (err) => {
+                if (peerTimeoutTimer) { clearTimeout(peerTimeoutTimer); peerTimeoutTimer = null; }
                 const msgs = {
                     'peer-unavailable': 'Комната не найдена',
                     'network': 'Нет связи с сетью',
