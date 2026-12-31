@@ -35,7 +35,6 @@
             z-index: 1;
         }
 
-        /* Перекрестие прицела */
         #crosshair {
             position: fixed;
             top: 50%;
@@ -76,7 +75,6 @@
             background: rgba(239, 68, 68, 0.6);
         }
 
-        /* Эпичная длинная катсцена ШАХ / ШАХ И МАТ */
         #cutscene-overlay {
             position: fixed;
             inset: 0;
@@ -134,7 +132,6 @@
             100% { transform: scale(1) rotate(0deg); opacity: 1; }
         }
 
-        /* Полоски кино-режима (letterbox) */
         .letterbox-bar {
             position: fixed;
             left: 0;
@@ -152,7 +149,6 @@
             height: 8vh;
         }
 
-        /* Мобильный джойстик */
         #joystick-zone {
             position: fixed;
             bottom: 24px;
@@ -193,28 +189,22 @@
 </head>
 <body>
 
-    <!-- 3D Сцена -->
     <div id="canvas-container"></div>
 
-    <!-- Кино-полосы -->
     <div id="letterbox-top" class="letterbox-bar"></div>
     <div id="letterbox-bottom" class="letterbox-bar"></div>
 
-    <!-- Вспышка экрана для способностей и битов -->
     <div id="screen-flash" class="vr-flash"></div>
 
-    <!-- Прицел -->
     <div id="crosshair" class="hidden"></div>
 
-    <!-- Подсказка над прицелом -->
     <div id="reticle-hint" class="hidden fixed top-[54%] left-1/2 -translate-x-1/2 z-10 pointer-events-none px-3 py-1 rounded-full bg-black/70 text-xs font-semibold text-amber-200 border border-amber-400/30 backdrop-blur-sm whitespace-nowrap"></div>
 
-    <!-- Оверлей эпичной катсцены ШАХ / ШАХ И МАТ -->
     <div id="cutscene-overlay">
         <div class="flex flex-col items-center gap-2 mt-4">
             <div id="cutscene-title" class="chromatic-text">ШАХ!</div>
             <div id="cutscene-subtitle" class="px-5 py-1.5 rounded-full bg-black/75 border border-amber-400/50 text-amber-200 font-bold text-xs sm:text-base tracking-widest uppercase">
-                Белые танцуют на костях защиты
+                Белые танцуют на атаке!
             </div>
         </div>
         <div class="flex items-center gap-3 pointer-events-auto mb-2">
@@ -227,11 +217,8 @@
         </div>
     </div>
 
-    <!-- Внутриигровой HUD -->
     <div id="game-hud" class="hidden fixed inset-0 pointer-events-none z-20">
-        <!-- Верхняя панель -->
         <div class="flex flex-wrap items-start justify-between p-4 gap-3">
-            <!-- Статус хода и цвета -->
             <div class="flex flex-col gap-2 pointer-events-auto">
                 <div class="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-stone-900/80 border border-amber-200/20 backdrop-blur-md shadow-xl">
                     <div id="turn-dot" class="w-4 h-4 rounded-full bg-white shadow-inner border border-stone-400"></div>
@@ -240,7 +227,6 @@
                         <div id="player-badge" class="text-[11px] font-medium text-amber-200/80">Вы: Белые</div>
                     </div>
                 </div>
-                <!-- Код комнаты PeerJS -->
                 <div id="room-code-bar" class="hidden flex items-center gap-2 px-3 py-1.5 rounded-xl bg-stone-900/80 border border-amber-200/15 backdrop-blur-md">
                     <span class="text-xs text-stone-400">Комната:</span>
                     <span id="hud-room-code" class="text-xs font-mono font-bold text-amber-300 tracking-widest">----</span>
@@ -251,7 +237,6 @@
                 </div>
             </div>
 
-            <!-- Правые кнопки управления -->
             <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
                 <button id="btn-enter-vr" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 border border-cyan-300/40 text-xs font-bold text-white backdrop-blur-md shadow-lg transition flex items-center gap-1.5">
                     <span>🥽</span>
@@ -266,23 +251,21 @@
             </div>
         </div>
 
-        <!-- Оверлей активации управления мышью (для десктопа) -->
         <div id="pointer-lock-hint" class="hidden fixed bottom-16 left-1/2 -translate-x-1/2 pointer-events-auto cursor-pointer px-5 py-2.5 rounded-2xl bg-amber-500/90 hover:bg-amber-400 text-stone-950 font-bold text-sm shadow-2xl transition">
             Нажмите, чтобы осмотреться мышью
         </div>
 
-        <!-- Компактная подсказка по управлению (внизу) -->
-        <div class="hidden md:flex fixed bottom-4 left-1/2 -translate-x-1/2 items-center gap-4 px-4 py-2 rounded-xl bg-stone-900/75 border border-white/10 backdrop-blur-md text-[11px] text-stone-300 whitespace-nowrap">
+        <div class="hidden md:flex fixed bottom-4 left-1/2 -translate-x-1/2 items-center gap-3 px-4 py-2 rounded-xl bg-stone-900/75 border border-white/10 backdrop-blur-md text-[11px] text-stone-300 whitespace-nowrap">
             <span><kbd class="px-1.5 py-0.5 rounded bg-white/15 font-mono text-amber-200">WASD</kbd> Ходьба</span>
-            <span><kbd class="px-1.5 py-0.5 rounded bg-white/15 font-mono text-amber-200">Пробел</kbd> Прыжок</span>
-            <span><kbd class="px-1.5 py-0.5 rounded bg-white/15 font-mono text-amber-200">ЛКМ / E</kbd> Взять / Поставить</span>
-            <span><kbd class="px-1.5 py-0.5 rounded bg-white/15 font-mono text-amber-200">ПКМ</kbd> Вернуть</span>
-            <span><kbd class="px-1.5 py-0.5 rounded bg-white/15 font-mono text-cyan-200">VR: A</kbd> Лазеры из глаз</span>
+            <span><kbd class="px-1.5 py-0.5 rounded bg-white/15 font-mono text-amber-200">Shift</kbd> Бег</span>
+            <span><kbd class="px-1.5 py-0.5 rounded bg-white/15 font-mono text-amber-200">ЛКМ/E</kbd> Взять</span>
+            <span><kbd class="px-1.5 py-0.5 rounded bg-white/15 font-mono text-amber-200">ПКМ/Q</kbd> Отмена</span>
+            <span><kbd class="px-1.5 py-0.5 rounded bg-white/15 font-mono text-rose-200">VR: X</kbd> Катана</span>
+            <span><kbd class="px-1.5 py-0.5 rounded bg-white/15 font-mono text-cyan-200">VR: A</kbd> Лазеры</span>
             <span><kbd class="px-1.5 py-0.5 rounded bg-white/15 font-mono text-amber-200">VR: B</kbd> Ферзь</span>
             <span><kbd class="px-1.5 py-0.5 rounded bg-white/15 font-mono text-emerald-200">VR: 2×Grip</kbd> Взять</span>
         </div>
 
-        <!-- Мобильное управление -->
         <div id="mobile-controls" class="hidden pointer-events-auto">
             <div id="joystick-zone">
                 <div id="joystick-knob"></div>
@@ -301,10 +284,8 @@
         </div>
     </div>
 
-    <!-- Всплывающее сообщение (Toast) -->
     <div id="toast" class="hidden fixed top-6 right-6 z-50 px-4 py-2.5 rounded-xl bg-stone-900/95 border border-amber-400/40 text-amber-100 text-xs font-semibold shadow-2xl backdrop-blur-md"></div>
 
-    <!-- Экран Лобби -->
     <div id="lobby-screen" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-gradient-to-b from-stone-950/75 via-stone-950/55 to-stone-950/85 backdrop-blur-sm">
         <div class="w-full max-w-md rounded-3xl bg-stone-900/90 border border-amber-200/20 p-6 sm:p-8 shadow-2xl">
             <div class="text-center mb-6">
@@ -313,7 +294,9 @@
                 </div>
                 <h1 class="text-2xl sm:text-3xl font-extrabold text-amber-50 tracking-tight">Шахматы 3D</h1>
                 <p class="text-sm font-medium text-amber-300/90 mt-1">В полный рост • P2P Мультиплеер • WebXR VR</p>
-                <p class="text-xs text-stone-400 mt-2">Ходите по гигантской доске ростом с фигуры. В Meta Quest 3: <b class="text-cyan-300">A</b> — лазеры из глаз, <b class="text-amber-300">B + лазер</b> — спавн ферзя, <b class="text-emerald-300">2×Grip</b> — перенос фигуры.</p>
+                <p class="text-xs text-stone-400 mt-2">
+                    Meta Quest 3: <b class="text-rose-300">X</b> — катана, <b class="text-cyan-300">A</b> — лазеры из глаз, <b class="text-amber-300">B</b> — ферзь, <b class="text-emerald-300">2×Grip</b> — перенос фигуры.
+                </p>
             </div>
 
             <div class="space-y-3">
@@ -322,7 +305,7 @@
                 </button>
 
                 <div class="flex gap-2">
-                    <input id="input-room-code" type="text" maxlength="6" placeholder="КОД (напр. A7K2)" class="flex-1 px-4 py-3 rounded-2xl bg-stone-800/90 border border-white/10 text-amber-100 placeholder-stone-500 font-mono text-sm uppercase tracking-widest focus:outline-none focus:border-amber-400/60">
+                    <input id="input-room-code" type="text" maxlength="6" placeholder="КОД (напр. 1234)" class="flex-1 px-4 py-3 rounded-2xl bg-stone-800/90 border border-white/10 text-amber-100 placeholder-stone-500 font-mono text-sm uppercase tracking-widest focus:outline-none focus:border-amber-400/60">
                     <button id="btn-join-room" class="px-5 py-3 rounded-2xl bg-stone-800 hover:bg-stone-700 border border-amber-300/30 text-amber-200 font-semibold text-sm transition active:scale-[0.99]">
                         Войти
                     </button>
@@ -348,7 +331,6 @@
         </div>
     </div>
 
-    <!-- Оверлей окончания игры -->
     <div id="gameover-overlay" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
         <div class="w-full max-w-sm rounded-3xl bg-stone-900 border border-amber-300/30 p-6 text-center shadow-2xl">
             <div class="text-5xl mb-3">🏆</div>
@@ -451,6 +433,24 @@
             } catch (e) {}
         }
 
+        function playKatanaSlice() {
+            try {
+                ensureAudio();
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(1600, now);
+                osc.frequency.exponentialRampToValueAtTime(180, now + 0.18);
+                gain.gain.setValueAtTime(0.28, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.23);
+            } catch (e) {}
+        }
+
         function playSpawnQueenChord() {
             try {
                 ensureAudio();
@@ -478,7 +478,6 @@
                 const playKickAndBass = (step) => {
                     if (!state.cutsceneActive) return;
                     const now = audioCtx.currentTime;
-                    // Мощный бас-дроп / кик
                     const osc = audioCtx.createOscillator();
                     const g = audioCtx.createGain();
                     osc.type = 'sine';
@@ -492,7 +491,6 @@
                     osc.start(now);
                     osc.stop(now + 0.28);
 
-                    // Синт-стаб в ритм
                     if (step % 2 === 0 || isMate) {
                         const notes = isMate ? [220, 261.63, 329.63, 392, 440] : [196, 233.08, 293.66, 392];
                         const freq = notes[step % notes.length];
@@ -529,9 +527,7 @@
         // 2. ПОЛНЫЙ ШАХМАТНЫЙ ДВИЖОК
         // ============================================================
         class ChessEngine {
-            constructor() {
-                this.reset();
-            }
+            constructor() { this.reset(); }
 
             reset() {
                 this.board = Array(8).fill(null).map(() => Array(8).fill(null));
@@ -545,7 +541,7 @@
                 this.turn = 'w';
                 this.castling = { wK: true, wQ: true, bK: true, bQ: true };
                 this.enPassant = null;
-                this.status = 'playing'; // playing, check, checkmate, stalemate
+                this.status = 'playing';
                 this.winner = null;
                 this.lastMove = null;
             }
@@ -572,13 +568,8 @@
                 this.lastMove = data.lastMove;
             }
 
-            inBounds(r, c) {
-                return r >= 0 && r < 8 && c >= 0 && c < 8;
-            }
-
-            cloneBoard(b) {
-                return b.map(row => row.map(cell => cell ? { ...cell } : null));
-            }
+            inBounds(r, c) { return r >= 0 && r < 8 && c >= 0 && c < 8; }
+            cloneBoard(b) { return b.map(row => row.map(cell => cell ? { ...cell } : null)); }
 
             findKing(board, color) {
                 for (let r = 0; r < 8; r++) {
@@ -693,9 +684,8 @@
                         let nr = r + dr, nc = c + dc;
                         while (this.inBounds(nr, nc)) {
                             const t = this.board[nr][nc];
-                            if (!t) {
-                                moves.push({ toR: nr, toC: nc, isCapture: false });
-                            } else {
+                            if (!t) moves.push({ toR: nr, toC: nc, isCapture: false });
+                            else {
                                 if (t.color === enemy) moves.push({ toR: nr, toC: nc, isCapture: true });
                                 break;
                             }
@@ -735,8 +725,7 @@
             getLegalMoves(r, c) {
                 const p = this.board[r][c];
                 if (!p || p.color !== this.turn) return [];
-                const pseudo = this.getPseudoLegalMoves(r, c);
-                return pseudo.filter(m => {
+                return this.getPseudoLegalMoves(r, c).filter(m => {
                     const bCopy = this.cloneBoard(this.board);
                     bCopy[m.toR][m.toC] = bCopy[r][c];
                     bCopy[r][c] = null;
@@ -797,7 +786,6 @@
                 if (move.isEnPassant) this.board[fromR][toC] = null;
                 if (move.castle === 'K') { this.board[fromR][5] = this.board[fromR][7]; this.board[fromR][7] = null; }
                 if (move.castle === 'Q') { this.board[fromR][3] = this.board[fromR][0]; this.board[fromR][0] = null; }
-
                 if (p.type === 'P' && (toR === 0 || toR === 7)) p.type = 'Q';
 
                 if (p.type === 'K') {
@@ -849,11 +837,11 @@
         const engine = new ChessEngine();
 
         const state = {
-            mode: 'lobby', // 'lobby', 'online', 'bot', 'local'
+            mode: 'lobby',
             roomCode: null,
             myColor: 'w',
             isTopView: false,
-            heldPiece: null, // { r, c, mesh, legalMoves, vrGrabbed }
+            heldPiece: null,
             peer: null,
             conn: null,
             lastSyncTime: 0,
@@ -862,7 +850,9 @@
             cutsceneDuration: 8000,
             cutsceneAttackerColor: 'w',
             cutsceneIsMate: false,
-            inVR: false
+            inVR: false,
+            katanaActive: false,
+            lastSliceTime: 0
         };
 
         function boardToWorld(r, c) {
@@ -889,12 +879,10 @@
         renderer.xr.enabled = true;
         container.appendChild(renderer.domElement);
 
-        // Риг игрока для WebXR и первого лица
         const playerRig = new THREE.Group();
         playerRig.add(camera);
         scene.add(playerRig);
 
-        // Освещение
         const ambientLight = new THREE.AmbientLight(0xffe8cc, 0.58);
         scene.add(ambientLight);
 
@@ -917,7 +905,6 @@
         fillLight.position.set(-14, 10, -12);
         scene.add(fillLight);
 
-        // Материалы
         const matWhiteSquare = new THREE.MeshStandardMaterial({ color: 0xefe2cc, roughness: 0.28, metalness: 0.05 });
         const matBlackSquare = new THREE.MeshStandardMaterial({ color: 0x3b2c22, roughness: 0.25, metalness: 0.08 });
         const matBoardFrame = new THREE.MeshStandardMaterial({ color: 0x2a1d14, roughness: 0.45, metalness: 0.1 });
@@ -930,7 +917,6 @@
         const matHighlightCapture = new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.65, side: THREE.DoubleSide });
         const matHighlightLast = new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.35, side: THREE.DoubleSide });
 
-        // Пол зала
         const floorMesh = new THREE.Mesh(
             new THREE.PlaneGeometry(120, 120),
             new THREE.MeshStandardMaterial({ color: 0x16110e, roughness: 0.9 })
@@ -939,7 +925,6 @@
         floorMesh.position.y = -0.65;
         scene.add(floorMesh);
 
-        // Доска
         const boardGroup = new THREE.Group();
         const squareMeshes = [];
         const highlightMeshes = [];
@@ -1225,9 +1210,10 @@
         }
 
         // ============================================================
-        // 6. ЧАСТИЦЫ, ЛАЗЕРЫ ИЗ ГЛАЗ И ВСПЫШКИ
+        // 6. ЧАСТИЦЫ, РАЗРЕЗАННЫЕ ПОЛОВИНКИ, ЛАЗЕРЫ И ВСПЫШКИ
         // ============================================================
         const particles = [];
+        const slicedHalves = [];
         const eyeLasers = [];
 
         function spawnExplosion(pos, colorHex = 0xff3355, count = 36) {
@@ -1244,6 +1230,24 @@
                 scene.add(m);
                 particles.push({ mesh: m, vel, life: 0.75 + Math.random() * 0.45 });
             }
+        }
+
+        function spawnSlicedHalves(pos, color) {
+            const mat = color === 'w' ? matWhitePiece : matBlackPiece;
+            for (let side of [-1, 1]) {
+                const half = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.9, 0.55), mat);
+                half.position.set(pos.x + side * 0.15, pos.y + 0.8 + (side > 0 ? 0.35 : -0.15), pos.z);
+                half.castShadow = true;
+                scene.add(half);
+                slicedHalves.push({
+                    mesh: half,
+                    vel: new THREE.Vector3(side * (2.6 + Math.random()), 3.4, (Math.random() - 0.5) * 2.5),
+                    rotVel: new THREE.Vector3(side * 3.5, Math.random() * 2, side * 5.2),
+                    life: 1.6
+                });
+            }
+            spawnExplosion(new THREE.Vector3(pos.x, pos.y + 1.0, pos.z), 0x00f2fe, 28);
+            spawnExplosion(new THREE.Vector3(pos.x, pos.y + 1.0, pos.z), 0xff2a55, 18);
         }
 
         function spawnLaserBeams(origin, targetPos, rightVec) {
@@ -1279,8 +1283,6 @@
 
         function createDanceAvatar() {
             const root = new THREE.Group();
-
-            // Ноги
             const leftLegPivot = new THREE.Group();
             leftLegPivot.position.set(-0.2, 0.85, 0);
             const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.85, 0.24), sleeveMatBlack);
@@ -1295,29 +1297,24 @@
             rightLeg.castShadow = true;
             rightLegPivot.add(rightLeg);
 
-            // Торс
             const torso = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.92, 0.36), sleeveMatWhite);
             torso.position.y = 1.32;
             torso.castShadow = true;
 
-            // Голова
             const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 20, 20), skinMat);
             head.position.y = 2.08;
             head.castShadow = true;
 
-            // Светящиеся очки-визор
             const visor = new THREE.Mesh(
                 new THREE.BoxGeometry(0.46, 0.13, 0.16),
                 new THREE.MeshBasicMaterial({ color: 0x00f2fe })
             );
             visor.position.set(0, 2.12, 0.25);
 
-            // Корона победителя
             const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.23, 0.24, 8), matGoldTrim);
             crown.position.y = 2.45;
             crown.castShadow = true;
 
-            // Руки (с плечевыми шарнирами для танца)
             const leftArmPivot = new THREE.Group();
             leftArmPivot.position.set(-0.46, 1.66, 0);
             const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.78, 0.22), sleeveMatWhite);
@@ -1332,7 +1329,6 @@
             rightArm.castShadow = true;
             rightArmPivot.add(rightArm);
 
-            // Неоновая аура-кольцо под ногами
             const auraRing = new THREE.Mesh(
                 new THREE.RingGeometry(0.95, 1.35, 36),
                 new THREE.MeshBasicMaterial({ color: 0x00f2fe, transparent: true, opacity: 0.75, side: THREE.DoubleSide })
@@ -1349,7 +1345,6 @@
         const danceAvatar = createDanceAvatar();
         scene.add(danceAvatar);
 
-        // Прожекторы для катсцены
         const spotPink = new THREE.PointLight(0xff2a55, 0, 18);
         const spotCyan = new THREE.PointLight(0x00f2fe, 0, 18);
         scene.add(spotPink, spotCyan);
@@ -1359,10 +1354,8 @@
             state.cutsceneIsMate = isMate;
             state.cutsceneAttackerColor = attackerColor;
             state.cutsceneStartTime = performance.now();
-            // Длинный эдит: 8 секунд для ШАХ, 11 секунд для ШАХ И МАТ
             state.cutsceneDuration = isMate ? 11000 : 8000;
 
-            // Ставим танцующего игрока в центр перед камерой
             const spawnZ = attackerColor === 'w' ? 3.2 : -3.2;
             danceAvatar.position.set(0, 0, spawnZ);
             danceAvatar.rotation.y = attackerColor === 'w' ? 0 : Math.PI;
@@ -1406,7 +1399,7 @@
         document.getElementById('btn-skip-cutscene').addEventListener('click', stopCheckCutscene);
 
         // ============================================================
-        // 8. РУКА ИГРОКА, АВАТАР СОПЕРНИКА И WEBXR VR (META QUEST 3)
+        // 8. РУКА ИГРОКА, АВАТАР СОПЕРНИКА, WEBXR VR И КАТАНА (X)
         // ============================================================
         const handGroup = new THREE.Group();
         const rightArmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.7), sleeveMatWhite);
@@ -1417,7 +1410,6 @@
         handGroup.add(rightArmMesh, rightHandMesh);
         camera.add(handGroup);
 
-        // Аватар второго игрока (P2P)
         const opponentAvatar = new THREE.Group();
         const oppBody = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.48, 1.35, 16), sleeveMatBlack);
         oppBody.position.y = 0.7;
@@ -1429,23 +1421,67 @@
         oppCrown.position.y = 1.98;
         opponentAvatar.add(oppBody, oppHead, oppCrown);
         opponentAvatar.visible = false;
+        opponentAvatar.userData = { isOpponent: true };
         scene.add(opponentAvatar);
 
-        // WebXR контроллеры Meta Quest 3
+        // Создание 3D-катаны (появляется в левой руке на кнопку X в VR)
+        function createKatanaMesh() {
+            const kGroup = new THREE.Group();
+            // Рукоять (цука)
+            const handle = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.022, 0.025, 0.34, 10),
+                new THREE.MeshStandardMaterial({ color: 0x1a1514, roughness: 0.85 })
+            );
+            handle.rotation.x = Math.PI / 2;
+            handle.position.set(0, 0, 0.1);
+            kGroup.add(handle);
+
+            // Золотая гарда (цуба)
+            const tsuba = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.075, 0.075, 0.018, 16),
+                matGoldTrim
+            );
+            tsuba.rotation.x = Math.PI / 2;
+            tsuba.position.set(0, 0, -0.07);
+            kGroup.add(tsuba);
+
+            // Клинок
+            const blade = new THREE.Mesh(
+                new THREE.BoxGeometry(0.014, 0.052, 1.25),
+                new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.92, roughness: 0.14 })
+            );
+            blade.position.set(0, 0.008, -0.70);
+            blade.rotation.x = 0.03;
+            kGroup.add(blade);
+
+            // Неоновая светящаяся кромка клинка
+            const edge = new THREE.Mesh(
+                new THREE.BoxGeometry(0.018, 0.014, 1.24),
+                new THREE.MeshBasicMaterial({ color: 0x00f2fe })
+            );
+            edge.position.set(0, 0.038, -0.70);
+            edge.rotation.x = 0.03;
+            kGroup.add(edge);
+
+            kGroup.visible = false;
+            return kGroup;
+        }
+
+        const vrKatana = createKatanaMesh();
+        const katanaTipLocal = new THREE.Vector3(0, 0.02, -1.25);
+
         const vrControllers = [];
         const vrHandModels = [];
         const vrGripState = [false, false];
-        const vrPrevButtons = { a: false, b: false, y: false };
+        const vrPrevButtons = { a: false, b: false, x: false, y: false };
         let vrLaserLine = null;
         const vrRaycaster = new THREE.Raycaster();
         const tempMatrix = new THREE.Matrix4();
 
-        // Создание детализированной 3D-руки для VR-контроллера
         function createVRHandMesh(isRight) {
             const hand = new THREE.Group();
             const sleeveMat = state.myColor === 'w' ? sleeveMatWhite.clone() : sleeveMatBlack.clone();
 
-            // Запястье / манжета с золотым ободком
             const cuff = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.14), sleeveMat);
             cuff.position.set(0, 0, 0.06);
             cuff.name = 'vr-cuff';
@@ -1455,23 +1491,17 @@
             trim.position.set(0, 0, -0.005);
             hand.add(trim);
 
-            // Ладонь
             const palm = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.045, 0.105), skinMat);
             palm.position.set(0, -0.005, -0.06);
             hand.add(palm);
 
-            // Пальцы (сжимаются в кулак при нажатии Grip)
             const fingerGroup = new THREE.Group();
             fingerGroup.position.set(0, -0.005, -0.108);
             const fingers = [];
             for (let f = 0; f < 4; f++) {
                 const pivot = new THREE.Group();
-                const offsetX = (f - 1.5) * 0.022;
-                pivot.position.set(offsetX, 0, 0);
-                const fingerMesh = new THREE.Mesh(
-                    new THREE.BoxGeometry(0.017, 0.022, 0.065),
-                    skinMat
-                );
+                pivot.position.set((f - 1.5) * 0.022, 0, 0);
+                const fingerMesh = new THREE.Mesh(new THREE.BoxGeometry(0.017, 0.022, 0.065), skinMat);
                 fingerMesh.position.set(0, 0, -0.03);
                 pivot.add(fingerMesh);
                 fingerGroup.add(pivot);
@@ -1479,7 +1509,6 @@
             }
             hand.add(fingerGroup);
 
-            // Большой палец
             const thumbPivot = new THREE.Group();
             thumbPivot.position.set(isRight ? -0.048 : 0.048, -0.005, -0.045);
             thumbPivot.rotation.y = isRight ? 0.55 : -0.55;
@@ -1504,12 +1533,11 @@
         function animateVRHands(dt) {
             vrHandModels.forEach((h, i) => {
                 if (!h?.userData) return;
-                const target = vrGripState[i] ? 1 : 0;
+                const shouldClench = vrGripState[i] || (i === 0 && state.katanaActive);
+                const target = shouldClench ? 1 : 0;
                 h.userData.gripLerp += (target - h.userData.gripLerp) * Math.min(1, dt * 14);
                 const curl = h.userData.gripLerp * 1.45;
-                h.userData.fingers.forEach((fp) => {
-                    fp.rotation.x = -curl;
-                });
+                h.userData.fingers.forEach((fp) => { fp.rotation.x = -curl; });
                 h.userData.thumbPivot.rotation.x = -curl * 0.7;
             });
         }
@@ -1604,19 +1632,15 @@
             createVRButton('Создать комнату', -0.4, 0.09, 0.76, 0.16, '#d97706', () => createOnlineRoom());
             createVRButton('Подключиться', 0.4, 0.09, 0.76, 0.16, '#0284c7', () => joinOnlineRoom(vrCodeInput));
 
-            // Виртуальная 3D-клавиатура (0-9 + Стереть)
-            const keys = ['1','2','3','4','5','6','7','8','9','0','⌫'];
-            keys.forEach((k, idx) => {
+            const keysArr = ['1','2','3','4','5','6','7','8','9','0','⌫'];
+            keysArr.forEach((k, idx) => {
                 const row = idx < 6 ? 0 : 1;
                 const col = idx < 6 ? idx : idx - 6;
                 const bx = (row === 0 ? -0.625 + col * 0.25 : -0.5 + col * 0.25);
                 const by = row === 0 ? -0.14 : -0.34;
                 createVRButton(k, bx, by, 0.21, 0.16, k === '⌫' ? '#7f1d1d' : '#44403c', () => {
-                    if (k === '⌫') {
-                        vrCodeInput = vrCodeInput.slice(0, -1);
-                    } else if (vrCodeInput.length < 4) {
-                        vrCodeInput += k;
-                    }
+                    if (k === '⌫') vrCodeInput = vrCodeInput.slice(0, -1);
+                    else if (vrCodeInput.length < 4) vrCodeInput += k;
                     updateVRMenuScreen();
                 });
             });
@@ -1679,6 +1703,10 @@
             ctrl.add(handMesh);
             vrHandModels.push(handMesh);
 
+            if (i === 0) {
+                ctrl.add(vrKatana);
+            }
+
             ctrl.addEventListener('squeezestart', () => {
                 vrGripState[i] = true;
                 tryVRTwoHandedGrab();
@@ -1710,6 +1738,74 @@
 
             playerRig.add(ctrl);
             vrControllers.push(ctrl);
+        }
+
+        function toggleVRKatana() {
+            state.katanaActive = !state.katanaActive;
+            vrKatana.visible = state.katanaActive;
+            playKatanaSlice();
+            showToast(state.katanaActive ? 'Катана призвана в левую руку!' : 'Катана убрана');
+        }
+
+        function eliminateOpponent(reasonText) {
+            if (!opponentAvatar.visible) return;
+            const oppPos = opponentAvatar.position.clone();
+            spawnExplosion(new THREE.Vector3(oppPos.x, oppPos.y + 1.2, oppPos.z), 0xff2a55, 50);
+            spawnSlicedHalves(oppPos, state.myColor === 'w' ? 'b' : 'w');
+            opponentAvatar.visible = false;
+            triggerScreenFlash('rgba(255, 42, 85, 0.4)');
+            showToast(reasonText);
+            if (state.conn && state.conn.open) {
+                state.conn.send({ type: 'eliminated', by: state.myColor });
+            }
+        }
+
+        function checkKatanaCollisions() {
+            if (!state.katanaActive || !vrControllers[0]) return;
+            const now = performance.now();
+            if (now - state.lastSliceTime < 350) return;
+
+            const tipWorld = katanaTipLocal.clone().applyMatrix4(vrControllers[0].matrixWorld);
+            const hiltWorld = new THREE.Vector3();
+            vrControllers[0].getWorldPosition(hiltWorld);
+            const midBlade = hiltWorld.clone().lerp(tipWorld, 0.55);
+
+            // Проверка попадания по аватару соперника
+            if (opponentAvatar.visible) {
+                const oppCenter = opponentAvatar.position.clone().add(new THREE.Vector3(0, 1.1, 0));
+                if (tipWorld.distanceTo(oppCenter) < 1.2 || midBlade.distanceTo(oppCenter) < 1.15) {
+                    state.lastSliceTime = now;
+                    playKatanaSlice();
+                    eliminateOpponent('Вы разрезали соперника катаной!');
+                    return;
+                }
+            }
+
+            // Проверка попадания по фигурам врага
+            const myCol = state.mode === 'local' ? engine.turn : state.myColor;
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    const m = pieceMeshes[r][c];
+                    if (m && m.userData.color !== myCol) {
+                        const pCenter = m.position.clone().add(new THREE.Vector3(0, 0.9, 0));
+                        if (tipWorld.distanceTo(pCenter) < 0.95 || midBlade.distanceTo(pCenter) < 0.9) {
+                            state.lastSliceTime = now;
+                            playKatanaSlice();
+                            spawnSlicedHalves(m.position.clone(), m.userData.color);
+                            engine.board[r][c] = null;
+                            engine.recomputeStatus();
+                            rebuildBoardVisuals();
+                            updateHUD();
+                            sendPeerBoard();
+                            showToast('Фигура разрезана катаной!');
+                            if (engine.status === 'check' || engine.status === 'checkmate') {
+                                startCheckCutscene(engine.status === 'checkmate', myCol);
+                            }
+                            return;
+                        }
+                    }
+                }
+            }
         }
 
         function tryVRTwoHandedGrab() {
@@ -1775,9 +1871,20 @@
             const rightVec = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
 
             vrRaycaster.set(camPos, camDir);
-            const hits = vrRaycaster.intersectObjects(piecesGroup.children, true);
             const defaultTarget = camPos.clone().addScaledVector(camDir, 18);
 
+            // Сначала проверяем попадание лазером в игрока-соперника
+            if (opponentAvatar.visible) {
+                const oppHits = vrRaycaster.intersectObject(opponentAvatar, true);
+                if (oppHits.length > 0) {
+                    spawnLaserBeams(camPos, oppHits[0].point.clone(), rightVec);
+                    playLaserBlast();
+                    eliminateOpponent('Соперник убран лазерами из глаз!');
+                    return;
+                }
+            }
+
+            const hits = vrRaycaster.intersectObjects(piecesGroup.children, true);
             if (hits.length > 0) {
                 let obj = hits[0].object;
                 while (obj.parent && obj.parent !== piecesGroup) obj = obj.parent;
@@ -1848,12 +1955,14 @@
                     vrPrevButtons.a = btnA;
                     vrPrevButtons.b = btnB;
                 } else if (source.handedness === 'left') {
-                    // Кнопка Y на левом контроллере — показать/скрыть 3D-меню
+                    const btnX = source.gamepad.buttons[4]?.pressed || false;
                     const btnY = source.gamepad.buttons[5]?.pressed || false;
+                    if (btnX && !vrPrevButtons.x) toggleVRKatana();
                     if (btnY && !vrPrevButtons.y) {
                         vrMenuPanel.visible = !vrMenuPanel.visible;
                         if (vrMenuPanel.visible) placeVRMenuInFront();
                     }
+                    vrPrevButtons.x = btnX;
                     vrPrevButtons.y = btnY;
                 }
             }
@@ -1870,7 +1979,6 @@
                 const axes = source.gamepad?.axes;
                 if (!axes || axes.length < 4) continue;
 
-                // Левый стик — плавная ходьба относительно взгляда шлема
                 if (source.handedness === 'left') {
                     const sx = Math.abs(axes[2]) > deadzone ? axes[2] : 0;
                     const sy = Math.abs(axes[3]) > deadzone ? axes[3] : 0;
@@ -1893,7 +2001,6 @@
                     }
                 }
 
-                // Правый стик — плавный поворот
                 if (source.handedness === 'right') {
                     const tx = Math.abs(axes[2]) > deadzone ? axes[2] : 0;
                     if (tx !== 0) {
@@ -2060,7 +2167,7 @@
                     }
                 }
                 crosshair.className = 'holding';
-                hint.textContent = 'Выберите подсвеченную клетку (ПКМ — вернуть)';
+                hint.textContent = 'Выберите подсвеченную клетку (ПКМ / Q — вернуть)';
                 hint.classList.remove('hidden');
             }
         }
@@ -2140,7 +2247,6 @@
             }
         });
 
-        // Мобильное управление (джойстик и кнопки)
         const joyZone = document.getElementById('joystick-zone');
         const joyKnob = document.getElementById('joystick-knob');
         let joyTouchId = null;
@@ -2185,7 +2291,7 @@
         });
 
         // ============================================================
-        // 11. P2P МУЛЬТИПЛЕЕР (PEERJS С STUN И ПОДДЕРЖКОЙ VR)
+        // 11. P2P МУЛЬТИПЛЕЕР (PEERJS С STUN И ТАЙМАУТОМ)
         // ============================================================
         const PEER_PREFIX = 'chess3d-vr-';
         const PEER_CONFIG = {
@@ -2267,6 +2373,11 @@
                     opponentAvatar.visible = true;
                     opponentAvatar.position.set(msg.x, 0, msg.z);
                     opponentAvatar.rotation.y = msg.yaw;
+                } else if (msg.type === 'eliminated') {
+                    triggerScreenFlash('rgba(255, 42, 85, 0.5)');
+                    playKatanaSlice();
+                    showToast('Соперник сразил вас!');
+                    resetPlayerSpawn(state.myColor);
                 } else if (msg.type === 'rematch') {
                     engine.reset();
                     state.heldPiece = null;
@@ -2308,7 +2419,7 @@
             } catch (err) {
                 cleanupPeer();
                 setNetStatus('WebSocket заблокирован в предпросмотре');
-                showToast('Онлайн-комнаты заблокированы в окне предпросмотра. Скачайте файл и откройте его в браузере (или на Quest 3).');
+                showToast('Онлайн-комнаты заблокированы в окне предпросмотра. Откройте файл в браузере.');
                 return;
             }
 
@@ -2364,7 +2475,7 @@
             } catch (err) {
                 cleanupPeer();
                 setNetStatus('WebSocket заблокирован в предпросмотре');
-                showToast('Онлайн-комнаты заблокированы в окне предпросмотра. Скачайте файл и откройте его в браузере (или на Quest 3).');
+                showToast('Онлайн-комнаты заблокированы в окне предпросмотра. Откройте файл в браузере.');
                 return;
             }
 
@@ -2552,7 +2663,7 @@
                     handGroup.visible = !state.isTopView && !state.cutsceneActive;
                     if (label) label.textContent = 'Войти в VR';
                 });
-                showToast('VR активирован! Кнопка Y — меню, A — лазеры, B — ферзь, 2×Grip — взять.');
+                showToast('VR активирован! X — катана, Y — меню, A — лазеры, B — ферзь, 2×Grip — взять.');
             } catch (err) {
                 showToast('Не удалось запустить VR: ' + (err?.message || 'ошибка OpenXR'));
             }
@@ -2583,6 +2694,21 @@
                 }
             }
 
+            // Обновление разрезанных половинок от катаны
+            for (let i = slicedHalves.length - 1; i >= 0; i--) {
+                const h = slicedHalves[i];
+                h.life -= dt;
+                h.vel.y -= 13 * dt;
+                h.mesh.position.addScaledVector(h.vel, dt);
+                h.mesh.rotation.x += h.rotVel.x * dt;
+                h.mesh.rotation.y += h.rotVel.y * dt;
+                h.mesh.rotation.z += h.rotVel.z * dt;
+                if (h.life <= 0) {
+                    scene.remove(h.mesh);
+                    slicedHalves.splice(i, 1);
+                }
+            }
+
             // Обновление лазеров из глаз
             for (let i = eyeLasers.length - 1; i >= 0; i--) {
                 const l = eyeLasers[i];
@@ -2606,7 +2732,6 @@
                     const beat = t * 8.5;
                     const av = danceAvatar.userData;
 
-                    // Эпичный процедурный танец атакующего игрока
                     const baseZ = state.cutsceneAttackerColor === 'w' ? 3.2 : -3.2;
                     danceAvatar.position.y = Math.abs(Math.sin(beat)) * 0.42;
                     danceAvatar.position.z = baseZ + Math.sin(t * 2.2) * 0.45;
@@ -2624,39 +2749,32 @@
                     av.auraRing.rotation.z = t * 3.5;
                     av.auraRing.scale.setScalar(1 + Math.sin(beat) * 0.18);
 
-                    // Движение прожекторов вокруг танцора
                     spotPink.position.set(Math.sin(t * 3) * 4.5, 4.5, baseZ + Math.cos(t * 3) * 4.5);
                     spotCyan.position.set(Math.cos(t * 2.5) * 4.5, 3.8, baseZ - Math.sin(t * 2.5) * 4.5);
 
-                    // Периодические искры и конфетти вокруг танцующего игрока
                     if (Math.random() < 0.22) {
                         const cHex = Math.random() < 0.33 ? 0x00f2fe : (Math.random() < 0.5 ? 0xff2a55 : 0xfbbf24);
                         spawnExplosion(new THREE.Vector3((Math.random() - 0.5) * 2.4, 2.2 + Math.random(), baseZ + (Math.random() - 0.5) * 2.4), cHex, 6);
                     }
 
-                    // Многофазная нарезка планов камеры, всегда сфокусированной на атакующем игроке
                     const target = new THREE.Vector3(danceAvatar.position.x, danceAvatar.position.y + 1.55, danceAvatar.position.z);
                     playerRig.position.set(0, 0, 0);
 
                     if (progress < 0.25) {
-                        // Фаза 1: Низкий героический ракурс снизу вверх
                         camera.position.set(
                             target.x + Math.sin(t * 1.1) * 3.6,
                             1.0 + Math.sin(t * 2) * 0.25,
                             target.z + (state.cutsceneAttackerColor === 'w' ? 4.2 : -4.2)
                         );
                     } else if (progress < 0.6) {
-                        // Фаза 2: Динамичный облёт 360°
                         const a = t * 2.1;
                         const r = 4.6 + Math.sin(beat * 0.5) * 0.6;
                         camera.position.set(target.x + Math.sin(a) * r, 2.2 + Math.cos(t * 2) * 0.55, target.z + Math.cos(a) * r);
                     } else if (progress < 0.85) {
-                        // Фаза 3: Резкие наезды в ритм бита
                         const zoom = 3.1 + Math.abs(Math.sin(beat * 0.5)) * 2.3;
                         const side = Math.floor(t * 2) % 2 === 0 ? 1 : -1;
                         camera.position.set(target.x + side * zoom * 0.65, 1.9, target.z + (state.cutsceneAttackerColor === 'w' ? zoom : -zoom));
                     } else {
-                        // Фаза 4: Финальный эпичный крупный план
                         const a = t * 0.9;
                         camera.position.set(target.x + Math.sin(a) * 3.4, 2.35, target.z + Math.cos(a) * 3.4);
                     }
@@ -2673,6 +2791,7 @@
                 updateVRMenuLaserHover();
                 updateVRHandColors();
                 animateVRHands(dt);
+                checkKatanaCollisions();
                 if (state.heldPiece && state.heldPiece.vrGrabbed) {
                     const p0 = new THREE.Vector3();
                     const p1 = new THREE.Vector3();
