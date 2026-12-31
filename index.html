@@ -1435,72 +1435,241 @@
         const vrControllers = [];
         const vrHandModels = [];
         const vrGripState = [false, false];
-        const vrPrevButtons = { a: false, b: false };
+        const vrPrevButtons = { a: false, b: false, y: false };
         let vrLaserLine = null;
         const vrRaycaster = new THREE.Raycaster();
         const tempMatrix = new THREE.Matrix4();
 
+        // Создание детализированной 3D-руки для VR-контроллера
         function createVRHandMesh(isRight) {
-            const g = new THREE.Group();
-            const isWhite = state.myColor !== 'b';
-            const cuffMat = isWhite ? sleeveMatWhite : sleeveMatBlack;
+            const hand = new THREE.Group();
+            const sleeveMat = state.myColor === 'w' ? sleeveMatWhite.clone() : sleeveMatBlack.clone();
 
-            // Манжета / рукав
-            const cuff = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.085, 0.14), cuffMat);
-            cuff.position.set(0, 0, 0.14);
-            const trim = new THREE.Mesh(new THREE.BoxGeometry(0.122, 0.09, 0.025), matGoldTrim);
-            trim.position.set(0, 0, 0.075);
+            // Запястье / манжета с золотым ободком
+            const cuff = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.14), sleeveMat);
+            cuff.position.set(0, 0, 0.06);
+            cuff.name = 'vr-cuff';
+            hand.add(cuff);
+
+            const trim = new THREE.Mesh(new THREE.BoxGeometry(0.116, 0.086, 0.02), matGoldTrim);
+            trim.position.set(0, 0, -0.005);
+            hand.add(trim);
 
             // Ладонь
-            const palm = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.036, 0.11), skinMat);
-            palm.position.set(0, 0, 0.01);
+            const palm = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.045, 0.105), skinMat);
+            palm.position.set(0, -0.005, -0.06);
+            hand.add(palm);
+
+            // Пальцы (сжимаются в кулак при нажатии Grip)
+            const fingerGroup = new THREE.Group();
+            fingerGroup.position.set(0, -0.005, -0.108);
+            const fingers = [];
+            for (let f = 0; f < 4; f++) {
+                const pivot = new THREE.Group();
+                const offsetX = (f - 1.5) * 0.022;
+                pivot.position.set(offsetX, 0, 0);
+                const fingerMesh = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.017, 0.022, 0.065),
+                    skinMat
+                );
+                fingerMesh.position.set(0, 0, -0.03);
+                pivot.add(fingerMesh);
+                fingerGroup.add(pivot);
+                fingers.push(pivot);
+            }
+            hand.add(fingerGroup);
 
             // Большой палец
             const thumbPivot = new THREE.Group();
-            const side = isRight ? -1 : 1;
-            thumbPivot.position.set(side * 0.052, -0.004, 0.025);
-            const thumb = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.022, 0.062), skinMat);
-            thumb.position.set(side * 0.012, 0, -0.024);
-            thumbPivot.add(thumb);
+            thumbPivot.position.set(isRight ? -0.048 : 0.048, -0.005, -0.045);
+            thumbPivot.rotation.y = isRight ? 0.55 : -0.55;
+            const thumbMesh = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.024, 0.055), skinMat);
+            thumbMesh.position.set(0, 0, -0.025);
+            thumbPivot.add(thumbMesh);
+            hand.add(thumbPivot);
 
-            // Четыре пальца с шарнирами для анимации сжатия
-            const fingerPivots = [];
-            const fingerOffsets = [-0.033, -0.011, 0.011, 0.033];
-            const fingerLengths = [0.068, 0.076, 0.071, 0.056];
-            for (let f = 0; f < 4; f++) {
-                const fp = new THREE.Group();
-                fp.position.set(fingerOffsets[f], 0.002, -0.044);
-                const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.019, 0.02, fingerLengths[f]), skinMat);
-                mesh.position.set(0, 0, -fingerLengths[f] * 0.5);
-                fp.add(mesh);
-                g.add(fp);
-                fingerPivots.push(fp);
-            }
-
-            g.add(cuff, trim, palm, thumbPivot);
-            g.userData = { fingerPivots, thumbPivot, side, cuff, gripAmount: 0 };
-            return g;
+            hand.userData = { cuff, fingers, thumbPivot, gripLerp: 0 };
+            return hand;
         }
 
         function updateVRHandColors() {
-            const mat = (state.mode === 'local' ? engine.turn : state.myColor) === 'w' ? sleeveMatWhite : sleeveMatBlack;
-            vrHandModels.forEach(h => {
-                if (h && h.userData.cuff) h.userData.cuff.material = mat;
+            const targetColor = (state.mode === 'local' ? engine.turn : state.myColor) === 'w' ? 0xf4eee4 : 0x241f1b;
+            vrHandModels.forEach((h) => {
+                if (h?.userData?.cuff?.material) {
+                    h.userData.cuff.material.color.setHex(targetColor);
+                }
             });
         }
 
         function animateVRHands(dt) {
-            for (let i = 0; i < 2; i++) {
-                const h = vrHandModels[i];
-                if (!h) continue;
+            vrHandModels.forEach((h, i) => {
+                if (!h?.userData) return;
                 const target = vrGripState[i] ? 1 : 0;
-                h.userData.gripAmount += (target - h.userData.gripAmount) * Math.min(1, dt * 16);
-                const g = h.userData.gripAmount;
-                h.userData.fingerPivots.forEach(fp => {
-                    fp.rotation.x = -g * 1.38;
+                h.userData.gripLerp += (target - h.userData.gripLerp) * Math.min(1, dt * 14);
+                const curl = h.userData.gripLerp * 1.45;
+                h.userData.fingers.forEach((fp) => {
+                    fp.rotation.x = -curl;
                 });
-                h.userData.thumbPivot.rotation.y = h.userData.side * g * 0.65;
-                h.userData.thumbPivot.rotation.x = -g * 0.55;
+                h.userData.thumbPivot.rotation.x = -curl * 0.7;
+            });
+        }
+
+        // ============================================================
+        // 8.1. ИНТЕРАКТИВНАЯ 3D-ПАНЕЛЬ МУЛЬТИПЛЕЕРА В VR
+        // ============================================================
+        const vrMenuPanel = new THREE.Group();
+        vrMenuPanel.visible = false;
+        const vrMenuButtons = [];
+        let vrCodeInput = '';
+        let vrStatusMessage = 'Ожидание';
+        let vrHoveredBtn = null;
+
+        const vrScreenCanvas = document.createElement('canvas');
+        vrScreenCanvas.width = 512;
+        vrScreenCanvas.height = 170;
+        const vrScreenCtx = vrScreenCanvas.getContext('2d');
+        const vrScreenTex = new THREE.CanvasTexture(vrScreenCanvas);
+
+        function updateVRMenuScreen() {
+            const ctx = vrScreenCtx;
+            ctx.fillStyle = '#181412';
+            ctx.fillRect(0, 0, 512, 170);
+            ctx.strokeStyle = '#d4af37';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(4, 4, 504, 162);
+
+            ctx.fillStyle = '#fde68a';
+            ctx.font = 'bold 26px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('ШАХМАТЫ 3D — VR МЕНЮ', 256, 38);
+
+            ctx.fillStyle = '#38bdf8';
+            ctx.font = '600 22px Inter, sans-serif';
+            ctx.fillText(vrStatusMessage, 256, 78);
+
+            ctx.fillStyle = '#292524';
+            ctx.fillRect(106, 98, 300, 52);
+            ctx.strokeStyle = '#f59e0b';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(106, 98, 300, 52);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 34px monospace';
+            const displayCode = vrCodeInput.length > 0 ? vrCodeInput.padEnd(4, '_') : '____';
+            ctx.fillText(displayCode, 256, 136);
+
+            vrScreenTex.needsUpdate = true;
+        }
+
+        function createVRButton(label, x, y, w, h, bgHex, action) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = Math.max(64, Math.round(256 * (h / w)));
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = bgHex;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+            ctx.lineWidth = 6;
+            ctx.strokeRect(3, 3, canvas.width - 6, canvas.height - 6);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `bold ${label.length > 10 ? 22 : label.length > 2 ? 28 : 42}px Inter, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(label, canvas.width / 2, canvas.height / 2);
+
+            const tex = new THREE.CanvasTexture(canvas);
+            const mat = new THREE.MeshBasicMaterial({ map: tex });
+            const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.03), mat);
+            mesh.position.set(x, y, 0.02);
+            mesh.userData = { vrAction: action, baseScale: 1 };
+            vrMenuPanel.add(mesh);
+            vrMenuButtons.push(mesh);
+            return mesh;
+        }
+
+        (function buildVRMenuPanel() {
+            const bg = new THREE.Mesh(
+                new THREE.BoxGeometry(1.75, 1.55, 0.04),
+                new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.6, metalness: 0.2 })
+            );
+            vrMenuPanel.add(bg);
+
+            const screenMesh = new THREE.Mesh(
+                new THREE.PlaneGeometry(1.6, 0.52),
+                new THREE.MeshBasicMaterial({ map: vrScreenTex })
+            );
+            screenMesh.position.set(0, 0.48, 0.025);
+            vrMenuPanel.add(screenMesh);
+
+            createVRButton('Создать комнату', -0.4, 0.09, 0.76, 0.16, '#d97706', () => createOnlineRoom());
+            createVRButton('Подключиться', 0.4, 0.09, 0.76, 0.16, '#0284c7', () => joinOnlineRoom(vrCodeInput));
+
+            // Виртуальная 3D-клавиатура (0-9 + Стереть)
+            const keys = ['1','2','3','4','5','6','7','8','9','0','⌫'];
+            keys.forEach((k, idx) => {
+                const row = idx < 6 ? 0 : 1;
+                const col = idx < 6 ? idx : idx - 6;
+                const bx = (row === 0 ? -0.625 + col * 0.25 : -0.5 + col * 0.25);
+                const by = row === 0 ? -0.14 : -0.34;
+                createVRButton(k, bx, by, 0.21, 0.16, k === '⌫' ? '#7f1d1d' : '#44403c', () => {
+                    if (k === '⌫') {
+                        vrCodeInput = vrCodeInput.slice(0, -1);
+                    } else if (vrCodeInput.length < 4) {
+                        vrCodeInput += k;
+                    }
+                    updateVRMenuScreen();
+                });
+            });
+
+            createVRButton('Против бота', -0.52, -0.58, 0.5, 0.16, '#374151', () => {
+                enterGame('bot', 'w');
+                vrMenuPanel.visible = false;
+            });
+            createVRButton('Локально (2)', 0.0, -0.58, 0.5, 0.16, '#374151', () => {
+                enterGame('local', 'w');
+                vrMenuPanel.visible = false;
+            });
+            createVRButton('Скрыть меню', 0.52, -0.58, 0.5, 0.16, '#57534e', () => {
+                vrMenuPanel.visible = false;
+            });
+
+            updateVRMenuScreen();
+            scene.add(vrMenuPanel);
+        })();
+
+        function placeVRMenuInFront() {
+            const camPos = new THREE.Vector3();
+            const camDir = new THREE.Vector3();
+            camera.getWorldPosition(camPos);
+            camera.getWorldDirection(camDir);
+            camDir.y = 0;
+            if (camDir.lengthSq() < 0.001) camDir.set(0, 0, -1);
+            camDir.normalize();
+            vrMenuPanel.position.copy(camPos).addScaledVector(camDir, 2.2);
+            vrMenuPanel.position.y = Math.max(1.3, camPos.y - 0.1);
+            vrMenuPanel.lookAt(camPos.x, vrMenuPanel.position.y, camPos.z);
+        }
+
+        function updateVRMenuLaserHover() {
+            if (!vrMenuPanel.visible || !vrControllers[1]) {
+                if (vrHoveredBtn) { vrHoveredBtn.scale.setScalar(1); vrHoveredBtn = null; }
+                return;
+            }
+            const ctrl = vrControllers[1];
+            tempMatrix.identity().extractRotation(ctrl.matrixWorld);
+            vrRaycaster.ray.origin.setFromMatrixPosition(ctrl.matrixWorld);
+            vrRaycaster.ray.direction.set(0, 0, -1).applyMatrix4(tempMatrix);
+            const hits = vrRaycaster.intersectObjects(vrMenuButtons);
+            if (hits.length > 0) {
+                const btn = hits[0].object;
+                if (vrHoveredBtn !== btn) {
+                    if (vrHoveredBtn) vrHoveredBtn.scale.setScalar(1);
+                    vrHoveredBtn = btn;
+                    vrHoveredBtn.scale.setScalar(1.08);
+                }
+            } else if (vrHoveredBtn) {
+                vrHoveredBtn.scale.setScalar(1);
+                vrHoveredBtn = null;
             }
         }
 
@@ -1522,6 +1691,12 @@
             });
 
             if (i === 1) {
+                ctrl.addEventListener('selectstart', () => {
+                    if (vrMenuPanel.visible && vrHoveredBtn && vrHoveredBtn.userData.vrAction) {
+                        playPickupSound();
+                        vrHoveredBtn.userData.vrAction();
+                    }
+                });
                 const lineGeo = new THREE.BufferGeometry().setFromPoints([
                     new THREE.Vector3(0, 0, 0),
                     new THREE.Vector3(0, 0, -10)
@@ -1664,13 +1839,22 @@
             const session = renderer.xr.getSession();
             if (!session) return;
             for (const source of session.inputSources) {
-                if (source.handedness === 'right' && source.gamepad && source.gamepad.buttons) {
+                if (!source.gamepad || !source.gamepad.buttons) continue;
+                if (source.handedness === 'right') {
                     const btnA = source.gamepad.buttons[4]?.pressed || false;
                     const btnB = source.gamepad.buttons[5]?.pressed || false;
                     if (btnA && !vrPrevButtons.a) fireVREyeLasers();
                     if (btnB && !vrPrevButtons.b) spawnVRQueenWithLaser();
                     vrPrevButtons.a = btnA;
                     vrPrevButtons.b = btnB;
+                } else if (source.handedness === 'left') {
+                    // Кнопка Y на левом контроллере — показать/скрыть 3D-меню
+                    const btnY = source.gamepad.buttons[5]?.pressed || false;
+                    if (btnY && !vrPrevButtons.y) {
+                        vrMenuPanel.visible = !vrMenuPanel.visible;
+                        if (vrMenuPanel.visible) placeVRMenuInFront();
+                    }
+                    vrPrevButtons.y = btnY;
                 }
             }
         }
@@ -1803,15 +1987,34 @@
         }
 
         // ============================================================
-        // 11. P2P МУЛЬТИПЛЕЕР (PEERJS)
+        // 11. P2P МУЛЬТИПЛЕЕР (PEERJS С STUN И ПОДДЕРЖКОЙ VR)
         // ============================================================
         const PEER_PREFIX = 'chess3d-vr-';
+        const PEER_CONFIG = {
+            config: {
+                iceServers: [
+                    { urls: 'stun:stun.l.google.com:19302' },
+                    { urls: 'stun:stun1.l.google.com:19302' },
+                    { urls: 'stun:global.stun.twilio.com:3478' }
+                ]
+            }
+        };
 
         function genRoomCode() {
-            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            const chars = '0123456789';
             let code = '';
             for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
             return code;
+        }
+
+        function setNetStatus(text) {
+            vrStatusMessage = text;
+            updateVRMenuScreen();
+            const st = document.getElementById('lobby-status');
+            if (st) {
+                st.textContent = text;
+                st.classList.remove('hidden');
+            }
         }
 
         function cleanupPeer() {
@@ -1834,7 +2037,7 @@
                 type: 'pose',
                 x: Number(playerRig.position.x.toFixed(2)),
                 z: Number(playerRig.position.z.toFixed(2)),
-                yaw: Number(player.yaw.toFixed(2))
+                yaw: Number((state.inVR ? playerRig.rotation.y : player.yaw).toFixed(2))
             });
         }
 
@@ -1842,8 +2045,10 @@
             state.conn = conn;
             conn.on('open', () => {
                 document.getElementById('peer-status-dot').className = 'w-2 h-2 rounded-full bg-emerald-400';
+                setNetStatus('Соперник подключён!');
                 showToast('Соперник подключился!');
                 opponentAvatar.visible = true;
+                if (state.inVR) vrMenuPanel.visible = false;
                 if (state.myColor === 'w') sendPeerBoard();
             });
             conn.on('data', (msg) => {
@@ -1872,55 +2077,87 @@
             conn.on('close', () => {
                 document.getElementById('peer-status-dot').className = 'w-2 h-2 rounded-full bg-red-400';
                 opponentAvatar.visible = false;
+                setNetStatus('Соперник отключился');
                 showToast('Соперник отключился');
+            });
+            conn.on('error', (err) => {
+                setNetStatus('Ошибка связи: ' + (err.type || 'сбой'));
             });
         }
 
-        document.getElementById('btn-create-room').addEventListener('click', () => {
-            const st = document.getElementById('lobby-status');
+        function createOnlineRoom(retryCount = 0) {
             if (typeof Peer === 'undefined') {
-                showToast('PeerJS не загружен. Проверьте подключение к интернету.');
+                setNetStatus('PeerJS не загружен');
+                showToast('PeerJS не загружен. Проверьте интернет.');
                 return;
             }
             cleanupPeer();
             const code = genRoomCode();
-            st.textContent = `Создание комнаты ${code}...`;
-            st.classList.remove('hidden');
+            setNetStatus(`Создание: ${code}...`);
 
-            state.peer = new Peer(PEER_PREFIX + code);
+            state.peer = new Peer(PEER_PREFIX + code, PEER_CONFIG);
             state.peer.on('open', () => {
-                st.classList.add('hidden');
+                setNetStatus(`Комната: ${code}`);
+                document.getElementById('lobby-status').classList.add('hidden');
                 enterGame('online', 'w', code);
-                showToast(`Комната ${code} создана! Передайте код другу.`);
+                showToast(`Комната ${code} создана!`);
             });
             state.peer.on('connection', (conn) => setupPeerConn(conn));
             state.peer.on('error', (err) => {
-                st.classList.add('hidden');
-                showToast('Ошибка PeerJS: ' + (err.type || 'попробуйте снова'));
+                if (err.type === 'unavailable-id' && retryCount < 3) {
+                    createOnlineRoom(retryCount + 1);
+                    return;
+                }
+                const msgs = {
+                    'unavailable-id': 'Код занят, повторите',
+                    'network': 'Нет связи с сетью',
+                    'server-error': 'Ошибка сервера PeerJS',
+                    'peer-unavailable': 'Комната не найдена'
+                };
+                const txt = msgs[err.type] || ('Ошибка: ' + (err.type || 'сбой'));
+                setNetStatus(txt);
+                showToast(txt);
             });
-        });
+        }
 
-        document.getElementById('btn-join-room').addEventListener('click', () => {
-            const code = document.getElementById('input-room-code').value.trim().toUpperCase();
-            if (!code) { showToast('Введите код комнаты'); return; }
-            if (typeof Peer === 'undefined') { showToast('PeerJS не загружен'); return; }
+        function joinOnlineRoom(rawCode) {
+            const code = (rawCode || '').trim().toUpperCase();
+            if (!code || code.length < 4) {
+                setNetStatus('Введите 4 цифры');
+                showToast('Введите 4-значный код комнаты');
+                return;
+            }
+            if (typeof Peer === 'undefined') {
+                setNetStatus('PeerJS не загружен');
+                showToast('PeerJS не загружен');
+                return;
+            }
             cleanupPeer();
-            const st = document.getElementById('lobby-status');
-            st.textContent = `Подключение к ${code}...`;
-            st.classList.remove('hidden');
+            setNetStatus(`Подключение: ${code}...`);
 
-            state.peer = new Peer();
+            state.peer = new Peer(undefined, PEER_CONFIG);
             state.peer.on('open', () => {
-                const conn = state.peer.connect(PEER_PREFIX + code);
+                const conn = state.peer.connect(PEER_PREFIX + code, { reliable: true });
                 setupPeerConn(conn);
-                st.classList.add('hidden');
+                document.getElementById('lobby-status').classList.add('hidden');
                 enterGame('online', 'b', code);
-                showToast(`Вы подключились к комнате ${code} за Чёрных`);
+                showToast(`Вход в комнату ${code}...`);
             });
-            state.peer.on('error', () => {
-                st.classList.add('hidden');
-                showToast('Не удалось подключиться к комнате');
+            state.peer.on('error', (err) => {
+                const msgs = {
+                    'peer-unavailable': 'Комната не найдена',
+                    'network': 'Нет связи с сетью',
+                    'server-error': 'Ошибка сервера PeerJS'
+                };
+                const txt = msgs[err.type] || ('Ошибка: ' + (err.type || 'сбой'));
+                setNetStatus(txt);
+                showToast(txt);
             });
+        }
+
+        document.getElementById('btn-create-room').addEventListener('click', () => createOnlineRoom());
+        document.getElementById('btn-join-room').addEventListener('click', () => {
+            joinOnlineRoom(document.getElementById('input-room-code').value);
         });
 
         // ============================================================
@@ -2142,6 +2379,7 @@
             } else if (state.inVR) {
                 pollVRButtons();
                 updateVRLocomotion(dt);
+                updateVRMenuLaserHover();
                 updateVRHandColors();
                 animateVRHands(dt);
                 if (state.heldPiece && state.heldPiece.vrGrabbed) {
