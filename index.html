@@ -2002,6 +2002,10 @@
         const raycaster = new THREE.Raycaster();
         let hoveredPiece = null;
         let hoveredSquare = null;
+        let isDraggingLook = false;
+        let lastMouseX = 0;
+        let lastMouseY = 0;
+        let dragDistance = 0;
 
         function resetPlayerSpawn(color) {
             if (color === 'w') {
@@ -2068,13 +2072,24 @@
                 player.onGround = false;
             }
             if (e.code === 'KeyE') handleInteract();
+            if (e.code === 'KeyQ') cancelHeldPiece();
         });
         window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
         window.addEventListener('mousemove', (e) => {
-            if (document.pointerLockElement === renderer.domElement && !state.isTopView && !state.inVR) {
+            if (state.isTopView || state.inVR || state.cutsceneActive) return;
+            if (document.pointerLockElement === renderer.domElement) {
                 player.yaw -= e.movementX * 0.0022;
                 player.pitch -= e.movementY * 0.0022;
+                player.pitch = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, player.pitch));
+            } else if (isDraggingLook && state.mode !== 'lobby') {
+                const dx = e.clientX - lastMouseX;
+                const dy = e.clientY - lastMouseY;
+                dragDistance += Math.hypot(dx, dy);
+                lastMouseX = e.clientX;
+                lastMouseY = e.clientY;
+                player.yaw -= dx * 0.004;
+                player.pitch -= dy * 0.004;
                 player.pitch = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, player.pitch));
             }
         });
@@ -2083,7 +2098,14 @@
             if (state.mode === 'lobby' || state.isTopView || state.inVR || state.cutsceneActive) return;
             if (e.button === 0) {
                 if (document.pointerLockElement !== renderer.domElement && !isTouchDevice) {
-                    renderer.domElement.requestPointerLock?.();
+                    isDraggingLook = true;
+                    lastMouseX = e.clientX;
+                    lastMouseY = e.clientY;
+                    dragDistance = 0;
+                    try {
+                        const pl = renderer.domElement.requestPointerLock?.();
+                        if (pl && typeof pl.catch === 'function') pl.catch(() => {});
+                    } catch (err) {}
                 } else {
                     handleInteract();
                 }
@@ -2092,10 +2114,22 @@
             }
         });
 
+        window.addEventListener('mouseup', () => {
+            if (isDraggingLook) {
+                isDraggingLook = false;
+                if (dragDistance < 6 && document.pointerLockElement !== renderer.domElement && state.mode !== 'lobby' && !state.isTopView && !state.inVR) {
+                    handleInteract();
+                }
+            }
+        });
+
         renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
 
         document.getElementById('pointer-lock-hint').addEventListener('click', () => {
-            renderer.domElement.requestPointerLock?.();
+            try {
+                const pl = renderer.domElement.requestPointerLock?.();
+                if (pl && typeof pl.catch === 'function') pl.catch(() => {});
+            } catch (err) {}
         });
 
         document.addEventListener('pointerlockchange', () => {
@@ -2470,6 +2504,63 @@
         });
 
         // ============================================================
+        // 12.1. БЕЗОПАСНОЕ ПОДКЛЮЧЕНИЕ К WEBXR / OPENXR (META QUEST 3)
+        // ============================================================
+        let currentXRSession = null;
+
+        async function toggleVRSession() {
+            const label = document.getElementById('vr-btn-label');
+            if (currentXRSession) {
+                try { await currentXRSession.end(); } catch (e) {}
+                return;
+            }
+            if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+                showToast('WebXR требует HTTPS (откройте сайт на GitHub Pages или localhost).');
+                return;
+            }
+            if (!navigator.xr) {
+                showToast('WebXR не поддерживается в этом браузере. Откройте в Chrome/Edge или браузере Meta Quest.');
+                return;
+            }
+            let supported = false;
+            try {
+                supported = await navigator.xr.isSessionSupported('immersive-vr');
+            } catch (e) {
+                supported = false;
+            }
+            if (!supported) {
+                showToast('VR-сессия недоступна. Запустите Meta Quest Link / Air Link / SteamVR (OpenXR) или откройте в браузере Quest.');
+                return;
+            }
+            try {
+                const session = await navigator.xr.requestSession('immersive-vr', {
+                    optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking']
+                });
+                currentXRSession = session;
+                state.inVR = true;
+                handGroup.visible = false;
+                if (label) label.textContent = 'Выйти из VR';
+                await renderer.xr.setSession(session);
+                if (state.mode === 'lobby') {
+                    vrMenuPanel.visible = true;
+                    placeVRMenuInFront();
+                }
+                session.addEventListener('end', () => {
+                    currentXRSession = null;
+                    state.inVR = false;
+                    vrMenuPanel.visible = false;
+                    handGroup.visible = !state.isTopView && !state.cutsceneActive;
+                    if (label) label.textContent = 'Войти в VR';
+                });
+                showToast('VR активирован! Кнопка Y — меню, A — лазеры, B — ферзь, 2×Grip — взять.');
+            } catch (err) {
+                showToast('Не удалось запустить VR: ' + (err?.message || 'ошибка OpenXR'));
+            }
+        }
+
+        document.getElementById('btn-enter-vr').addEventListener('click', toggleVRSession);
+
+        // ============================================================
         // 13. ГЛАВНЫЙ ЦИКЛ РЕНДЕРА (СОВМЕСТИМЫЙ С WEBXR)
         // ============================================================
         rebuildBoardVisuals();
@@ -2606,7 +2697,8 @@
                 }
 
                 if (move.lengthSq() > 0) {
-                    move.normalize().multiplyScalar(6.5 * dt);
+                    const speed = (keys['ShiftLeft'] || keys['ShiftRight']) ? 10.5 : 6.5;
+                    move.normalize().multiplyScalar(speed * dt);
                     player.pos.add(move);
                 }
 
