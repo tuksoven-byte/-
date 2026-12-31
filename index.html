@@ -1987,6 +1987,170 @@
         }
 
         // ============================================================
+        // 10. УПРАВЛЕНИЕ ИГРОКОМ (ПК + МОБИЛЬНЫЕ) И НАВЕДЕНИЕ (HOVER)
+        // ============================================================
+        const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+        const player = {
+            pos: new THREE.Vector3(0, PLAYER_EYE_HEIGHT, BOARD_OFFSET + 2.2),
+            velY: 0,
+            yaw: 0,
+            pitch: -0.18,
+            onGround: true
+        };
+        const keys = {};
+        const joyVec = { x: 0, y: 0 };
+        const raycaster = new THREE.Raycaster();
+        let hoveredPiece = null;
+        let hoveredSquare = null;
+
+        function resetPlayerSpawn(color) {
+            if (color === 'w') {
+                player.pos.set(0, PLAYER_EYE_HEIGHT, BOARD_OFFSET + 2.2);
+                player.yaw = 0;
+            } else {
+                player.pos.set(0, PLAYER_EYE_HEIGHT, -BOARD_OFFSET - 2.2);
+                player.yaw = Math.PI;
+            }
+            player.pitch = -0.18;
+            player.velY = 0;
+            player.onGround = true;
+            playerRig.position.set(player.pos.x, 0, player.pos.z);
+            playerRig.rotation.y = color === 'w' ? 0 : Math.PI;
+        }
+
+        function updateHover() {
+            raycaster.setFromCamera({ x: 0, y: 0 }, camera);
+            const crosshair = document.getElementById('crosshair');
+            const hint = document.getElementById('reticle-hint');
+            hoveredPiece = null;
+            hoveredSquare = null;
+
+            const activeTurnColor = state.mode === 'local' ? engine.turn : state.myColor;
+
+            if (!state.heldPiece) {
+                const hits = raycaster.intersectObjects(piecesGroup.children, true);
+                if (hits.length > 0 && hits[0].distance < 12) {
+                    let obj = hits[0].object;
+                    while (obj.parent && obj.parent !== piecesGroup) obj = obj.parent;
+                    if (obj.userData && obj.userData.color === activeTurnColor && engine.turn === activeTurnColor) {
+                        hoveredPiece = obj;
+                        crosshair.className = 'can-grab';
+                        hint.textContent = 'ЛКМ / E — Взять фигуру';
+                        hint.classList.remove('hidden');
+                        return;
+                    }
+                }
+                crosshair.className = '';
+                hint.classList.add('hidden');
+            } else {
+                const sqHits = raycaster.intersectObjects(squareMeshes.flat());
+                if (sqHits.length > 0) {
+                    const { r, c } = sqHits[0].object.userData;
+                    hoveredSquare = { r, c };
+                    const m = state.heldPiece.legalMoves.find(mv => mv.toR === r && mv.toC === c);
+                    if (m) {
+                        crosshair.className = m.isCapture ? 'can-drop-capture' : 'can-drop-move';
+                        hint.textContent = m.isCapture ? 'ЛКМ / E — Срубить!' : 'ЛКМ / E — Поставить';
+                        hint.classList.remove('hidden');
+                        return;
+                    }
+                }
+                crosshair.className = 'holding';
+                hint.textContent = 'Выберите подсвеченную клетку (ПКМ — вернуть)';
+                hint.classList.remove('hidden');
+            }
+        }
+
+        window.addEventListener('keydown', (e) => {
+            keys[e.code] = true;
+            if (e.code === 'Space' && player.onGround && state.mode !== 'lobby' && !state.isTopView && !state.inVR) {
+                player.velY = 6.5;
+                player.onGround = false;
+            }
+            if (e.code === 'KeyE') handleInteract();
+        });
+        window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+        window.addEventListener('mousemove', (e) => {
+            if (document.pointerLockElement === renderer.domElement && !state.isTopView && !state.inVR) {
+                player.yaw -= e.movementX * 0.0022;
+                player.pitch -= e.movementY * 0.0022;
+                player.pitch = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, player.pitch));
+            }
+        });
+
+        renderer.domElement.addEventListener('mousedown', (e) => {
+            if (state.mode === 'lobby' || state.isTopView || state.inVR || state.cutsceneActive) return;
+            if (e.button === 0) {
+                if (document.pointerLockElement !== renderer.domElement && !isTouchDevice) {
+                    renderer.domElement.requestPointerLock?.();
+                } else {
+                    handleInteract();
+                }
+            } else if (e.button === 2) {
+                cancelHeldPiece();
+            }
+        });
+
+        renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        document.getElementById('pointer-lock-hint').addEventListener('click', () => {
+            renderer.domElement.requestPointerLock?.();
+        });
+
+        document.addEventListener('pointerlockchange', () => {
+            const locked = document.pointerLockElement === renderer.domElement;
+            const hintEl = document.getElementById('pointer-lock-hint');
+            if (state.mode !== 'lobby' && !state.isTopView && !isTouchDevice) {
+                hintEl.classList.toggle('hidden', locked);
+            }
+        });
+
+        // Мобильное управление (джойстик и кнопки)
+        const joyZone = document.getElementById('joystick-zone');
+        const joyKnob = document.getElementById('joystick-knob');
+        let joyTouchId = null;
+        joyZone.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            if (joyTouchId === null) joyTouchId = e.changedTouches[0].identifier;
+        }, { passive: false });
+        joyZone.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            for (const t of e.changedTouches) {
+                if (t.identifier === joyTouchId) {
+                    const rect = joyZone.getBoundingClientRect();
+                    const cx = rect.left + rect.width / 2;
+                    const cy = rect.top + rect.height / 2;
+                    let dx = t.clientX - cx;
+                    let dy = t.clientY - cy;
+                    const maxR = 40;
+                    const dist = Math.hypot(dx, dy);
+                    if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+                    joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+                    joyVec.x = dx / maxR;
+                    joyVec.y = dy / maxR;
+                }
+            }
+        }, { passive: false });
+        const resetJoy = (e) => {
+            for (const t of e.changedTouches) {
+                if (t.identifier === joyTouchId) {
+                    joyTouchId = null;
+                    joyVec.x = 0; joyVec.y = 0;
+                    joyKnob.style.transform = 'translate(0px, 0px)';
+                }
+            }
+        };
+        joyZone.addEventListener('touchend', resetJoy);
+        joyZone.addEventListener('touchcancel', resetJoy);
+
+        document.getElementById('btn-mobile-grab').addEventListener('click', handleInteract);
+        document.getElementById('btn-mobile-cancel').addEventListener('click', cancelHeldPiece);
+        document.getElementById('btn-mobile-jump').addEventListener('click', () => {
+            if (player.onGround) { player.velY = 6.5; player.onGround = false; }
+        });
+
+        // ============================================================
         // 11. P2P МУЛЬТИПЛЕЕР (PEERJS С STUN И ПОДДЕРЖКОЙ VR)
         // ============================================================
         const PEER_PREFIX = 'chess3d-vr-';
@@ -2095,7 +2259,14 @@
             const code = genRoomCode();
             setNetStatus(`Создание: ${code}...`);
 
-            state.peer = new Peer(PEER_PREFIX + code, PEER_CONFIG);
+            try {
+                state.peer = new Peer(PEER_PREFIX + code, PEER_CONFIG);
+            } catch (err) {
+                setNetStatus('WebSocket заблокирован в предпросмотре');
+                showToast('Онлайн-комнаты заблокированы в окне предпросмотра. Скачайте файл и откройте его в браузере (или на Quest 3).');
+                return;
+            }
+
             state.peer.on('open', () => {
                 setNetStatus(`Комната: ${code}`);
                 document.getElementById('lobby-status').classList.add('hidden');
@@ -2135,7 +2306,14 @@
             cleanupPeer();
             setNetStatus(`Подключение: ${code}...`);
 
-            state.peer = new Peer(undefined, PEER_CONFIG);
+            try {
+                state.peer = new Peer(undefined, PEER_CONFIG);
+            } catch (err) {
+                setNetStatus('WebSocket заблокирован в предпросмотре');
+                showToast('Онлайн-комнаты заблокированы в окне предпросмотра. Скачайте файл и откройте его в браузере (или на Quest 3).');
+                return;
+            }
+
             state.peer.on('open', () => {
                 const conn = state.peer.connect(PEER_PREFIX + code, { reliable: true });
                 setupPeerConn(conn);
